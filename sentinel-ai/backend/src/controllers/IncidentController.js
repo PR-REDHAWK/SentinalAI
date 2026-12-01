@@ -59,6 +59,33 @@ exports.getIncidentById = asyncHandler(async (req, res, next) => {
   });
 });
 
+// @desc    Download Causal Trace DAG JSON for an incident
+// @route   GET /api/incidents/:id/dag.json
+// @access  Public
+exports.getIncidentDagJson = asyncHandler(async (req, res, next) => {
+  const incident = await Incident.findById(req.params.id).lean();
+
+  if (!incident) {
+    return res.status(404).json({
+      success: false,
+      message: "Incident not found",
+      errors: []
+    });
+  }
+
+  if (!incident.causalDagJson) {
+    return res.status(404).json({
+      success: false,
+      message: "No Causal Trace DAG available for this incident",
+      errors: []
+    });
+  }
+
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Content-Disposition', `attachment; filename="sentinel_trace_causal_dag_${incident._id}.json"`);
+  res.status(200).json(incident.causalDagJson);
+});
+
 // @desc    Update incident
 // @route   PUT /api/incidents/:id
 // @access  Public

@@ -587,6 +587,64 @@ const evaluateGenericMetric = (metricKey, data) => {
 };
 
 /**
+ * Piecewise span latency scoring S(r) with synchronous critical-path error weighting
+ */
+const scoreTraceSpans = (traceBuffer = []) => {
+  if (!Array.isArray(traceBuffer) || traceBuffer.length === 0) return [];
+
+  const spanAnomalies = [];
+  for (const span of traceBuffer) {
+    const baseline = Math.max(span.baselineP95Ms || 100, 1);
+    const current = span.durationMs || 0;
+    const ratio = current / baseline;
+
+    // Reuse piecewise latency curve S(r)
+    let baseScore = 0;
+    if (ratio <= 1.2) {
+      baseScore = Math.max(0, (ratio - 1) * 50);
+    } else if (ratio <= 1.8) {
+      baseScore = 20 + ((ratio - 1.2) / 0.6) * 25;
+    } else if (ratio <= 3.0) {
+      baseScore = 45 + ((ratio - 1.8) / 1.2) * 25;
+    } else if (ratio <= 6.0) {
+      baseScore = 70 + ((ratio - 3.0) / 3.0) * 20;
+    } else {
+      baseScore = Math.min(100, 90 + Math.log10(ratio / 6) * 15);
+    }
+
+    const isAsync = span.attributes?.['span.kind'] === 'consumer' || span.attributes?.async === true;
+    const isError = span.status === 'ERROR' || (span.httpStatusCode && span.httpStatusCode >= 500);
+
+    if (isError && !isAsync) {
+      baseScore = Math.min(100, Math.round(baseScore * 1.15) + 15);
+    } else if (isAsync) {
+      baseScore = Math.round(baseScore * 0.75);
+    }
+
+    const score = Math.round(Math.min(100, Math.max(0, baseScore)));
+    span.deviationRatio = Number(ratio.toFixed(2));
+    span.anomalyScore = score;
+
+    const severity = getSeverityFromScore(score);
+    if (severity !== SEVERITY_LEVELS.NORMAL) {
+      spanAnomalies.push({
+        metric: `span.${span.process}.${span.operation}`,
+        metricDisplayName: `${span.process} (${span.operation})`,
+        severity,
+        anomalyScore: score,
+        current,
+        baseline,
+        unit: 'ms',
+        deviationRatio: span.deviationRatio,
+        reason: `Span ${span.operation} on ${span.process} took ${current}ms vs ${baseline}ms baseline (${span.deviationRatio}x${isError ? ', ERROR' : ''}).`
+      });
+    }
+  }
+
+  return spanAnomalies;
+};
+
+/**
  * Detect all anomalies from normalized telemetry
  * @param {Object} normalizedTelemetry - Standard normalized telemetry schema from Phase 1
  * @returns {Object} Comprehensive Anomaly Report
@@ -631,7 +689,8 @@ const detectAnomalies = (normalizedTelemetry = {}) => {
   }
 
   // Filter into active anomalies (score >= 30, i.e. LOW, MEDIUM, HIGH, CRITICAL) vs normal metrics
-  const activeAnomalies = evaluatedSignals
+  const spanAnomalies = scoreTraceSpans(normalizedTelemetry.traceBuffer);
+  const activeAnomalies = [...evaluatedSignals, ...spanAnomalies]
     .filter(sig => sig.severity !== SEVERITY_LEVELS.NORMAL)
     .sort((a, b) => b.anomalyScore - a.anomalyScore); // Highest anomaly score first
 
@@ -687,6 +746,7 @@ const detectAnomalies = (normalizedTelemetry = {}) => {
 
 module.exports = {
   detectAnomalies,
+  scoreTraceSpans,
   analyzeTrend,
   getSeverityFromScore,
   SEVERITY_LEVELS,

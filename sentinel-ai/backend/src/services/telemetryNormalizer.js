@@ -6,6 +6,12 @@
  * alerts, metrics, baselines, trends, logs, events, deployments, and dependencies.
  */
 
+const {
+  correlateTracePayload,
+  defaultCorrelationBuffer,
+  extractTraceContext
+} = require('./traceCorrelator');
+
 /**
  * Generate a simulated realistic temporal trend between baseline and current value
  * @param {number} baseline 
@@ -755,30 +761,114 @@ const normalizeKubernetes = (payload = {}, now = new Date()) => {
 };
 
 /**
+ * Normalizer for Distributed Trace Payloads (OTLP, Datadog APM, Jaeger, AWS X-Ray)
+ */
+const normalizeTraces = (rawPayload = {}, now = new Date()) => {
+  const { traceId, traceBuffer, uncorrelatedLogs } = correlateTracePayload(rawPayload, defaultCorrelationBuffer, now.getTime());
+  const entrySpan = traceBuffer.find(s => !s.parentSpanId) || traceBuffer[0] || {};
+  const errorSpans = traceBuffer.filter(s => s.status === 'ERROR' || (s.httpStatusCode && s.httpStatusCode >= 500));
+  const maxDurationSpan = traceBuffer.reduce((max, s) => (!max || s.durationMs > max.durationMs ? s : max), null);
+  const dbSpan = traceBuffer.find(s => s.domainCluster === 'Database');
+  const depSpan = traceBuffer.find(s => s.domainCluster === 'Dependency');
+
+  const timestamp = entrySpan.startTime || rawPayload.timestamp || now.toISOString();
+  const service = entrySpan.process || rawPayload.service || 'api-gateway';
+  const allCorrelatedLogs = traceBuffer.flatMap(s => s.correlatedLogs || []);
+
+  const metrics = {};
+  if (entrySpan.durationMs) {
+    metrics.latencyMs = {
+      current: entrySpan.durationMs,
+      baseline: entrySpan.baselineP95Ms || 120,
+      unit: 'ms',
+      trend: generateTrend(entrySpan.baselineP95Ms || 120, entrySpan.durationMs, 6, new Date(timestamp), 60)
+    };
+  }
+  if (dbSpan) {
+    metrics.dbLatencyMs = {
+      current: dbSpan.durationMs,
+      baseline: dbSpan.baselineP95Ms || 25,
+      unit: 'ms',
+      trend: generateTrend(dbSpan.baselineP95Ms || 25, dbSpan.durationMs, 6, new Date(timestamp), 60)
+    };
+  }
+  if (depSpan) {
+    metrics.downstreamLatencyMs = {
+      current: depSpan.durationMs,
+      baseline: depSpan.baselineP95Ms || 150,
+      unit: 'ms',
+      trend: generateTrend(depSpan.baselineP95Ms || 150, depSpan.durationMs, 6, new Date(timestamp), 60)
+    };
+  }
+  if (traceBuffer.length > 0) {
+    const errPct = Number(((errorSpans.length / traceBuffer.length) * 100).toFixed(1));
+    metrics.errorRate = {
+      current: errPct > 0 ? Math.max(errPct, 12.5) : 0.1,
+      baseline: 0.2,
+      unit: 'percent',
+      trend: generateTrend(0.2, errPct > 0 ? Math.max(errPct, 12.5) : 0.1, 6, new Date(timestamp), 60)
+    };
+  }
+
+  return {
+    schemaVersion: "1.1.0",
+    source: "traces",
+    traceId,
+    service,
+    resource: maxDurationSpan?.process || service,
+    region: rawPayload.region || 'us-east-1',
+    environment: rawPayload.environment || 'production',
+    timestamp,
+    providerObservation: {
+      alertName: `Distributed Trace ${traceId || 'unknown'} (${errorSpans.length} failing spans)`,
+      severity: errorSpans.length > 0 ? 'critical' : 'warning'
+    },
+    traceBuffer,
+    uncorrelatedLogs,
+    metrics,
+    logs: [...allCorrelatedLogs, ...uncorrelatedLogs],
+    events: Array.isArray(rawPayload.events) ? rawPayload.events : [],
+    deployments: Array.isArray(rawPayload.deployments) ? rawPayload.deployments : [],
+    dependencies: Array.isArray(rawPayload.dependencies) ? rawPayload.dependencies : []
+  };
+};
+
+/**
  * Main telemetry normalizer entrypoint
  * @param {Object} rawPayload - Raw incoming webhook body from monitoring provider
- * @param {string} source - 'datadog' | 'prometheus' | 'cloudwatch' | 'kubernetes'
+ * @param {string} source - 'datadog' | 'prometheus' | 'cloudwatch' | 'kubernetes' | 'traces'
  * @returns {Object} Normalized telemetry standard representation
  */
 const normalizeTelemetry = (rawPayload = {}, source = 'unknown') => {
   const normalizedSource = (source || '').toLowerCase();
   const now = new Date();
 
+  let normalized;
   switch (normalizedSource) {
+    case 'traces':
+    case 'trace':
+    case 'otlp':
+    case 'jaeger':
+    case 'xray':
+      return normalizeTraces(rawPayload, now);
     case 'datadog':
-      return normalizeDatadog(rawPayload, now);
+      normalized = normalizeDatadog(rawPayload, now);
+      break;
     case 'prometheus':
-      return normalizePrometheus(rawPayload, now);
+      normalized = normalizePrometheus(rawPayload, now);
+      break;
     case 'cloudwatch':
     case 'aws':
     case 'aws cloudwatch':
-      return normalizeCloudwatch(rawPayload, now);
+      normalized = normalizeCloudwatch(rawPayload, now);
+      break;
     case 'kubernetes':
     case 'k8s':
-      return normalizeKubernetes(rawPayload, now);
+      normalized = normalizeKubernetes(rawPayload, now);
+      break;
     default:
       // Generic fallback normalizer preserving all fields
-      return {
+      normalized = {
         schemaVersion: "1.0.0",
         source: normalizedSource || "unknown",
         service: rawPayload.service || "unknown-service",
@@ -790,12 +880,28 @@ const normalizeTelemetry = (rawPayload = {}, source = 'unknown') => {
           raw: rawPayload
         },
         metrics: {},
-        logs: [],
-        events: [],
-        deployments: [],
-        dependencies: []
+        logs: Array.isArray(rawPayload.logs) ? rawPayload.logs : [],
+        events: Array.isArray(rawPayload.events) ? rawPayload.events : [],
+        deployments: Array.isArray(rawPayload.deployments) ? rawPayload.deployments : [],
+        dependencies: Array.isArray(rawPayload.dependencies) ? rawPayload.dependencies : []
       };
   }
+
+  // Canonical trace context extraction & sliding-window buffering for logs across all providers
+  const rawLogs = Array.isArray(rawPayload.logs) ? [...rawPayload.logs, ...(normalized.logs || [])] : (normalized.logs || []);
+  const enrichedLogs = rawLogs.map(log => {
+    const ctx = extractTraceContext(log);
+    return {
+      ...log,
+      traceId: log.traceId || ctx.traceId,
+      spanId: log.spanId || ctx.spanId
+    };
+  });
+  const { uncorrelatedLogs } = defaultCorrelationBuffer.ingestLogs(enrichedLogs, now.getTime());
+  normalized.logs = enrichedLogs;
+  normalized.uncorrelatedLogs = uncorrelatedLogs;
+
+  return normalized;
 };
 
 module.exports = {
@@ -804,5 +910,6 @@ module.exports = {
   normalizePrometheus,
   normalizeCloudwatch,
   normalizeKubernetes,
+  normalizeTraces,
   generateTrend
 };

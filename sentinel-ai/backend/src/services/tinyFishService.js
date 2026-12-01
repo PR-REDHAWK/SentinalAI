@@ -50,10 +50,19 @@ const sanitizeQueryTerm = (term = '') => {
 /**
  * 2. Selective Trigger: Decide if an incident warrants external public web enrichment
  */
-const shouldEnrichIncident = (normalizedTelemetry = {}, incidentIdentification = {}, evidenceCorrelation = {}) => {
+const shouldEnrichIncident = (normalizedTelemetry = {}, incidentIdentification = {}, evidenceCorrelation = {}, options = {}) => {
   // Check feature toggle
   if (process.env.TINYFISH_ENABLED === 'false') {
     return { shouldEnrich: false, reason: 'TinyFish disabled via TINYFISH_ENABLED=false' };
+  }
+
+  const dagNodes = options.causalDag?.nodes || [];
+  const hasExternalLeaf = dagNodes.some(n =>
+    (n.role === 'LEAF_BOTTLENECK' || n.isRootCause) &&
+    (n.domainCluster === 'Dependency' || /stripe|rds\.amazonaws\.com|api\.|twilio|auth0|openai/i.test(`${n.process} ${n.operation}`))
+  );
+  if (hasExternalLeaf) {
+    return { shouldEnrich: true, reason: 'External LEAF_BOTTLENECK span detected in Causal Trace DAG' };
   }
 
   const incidentType = incidentIdentification?.primaryHypothesis?.incidentType || '';
@@ -92,8 +101,24 @@ const shouldEnrichIncident = (normalizedTelemetry = {}, incidentIdentification =
 /**
  * 3. Query Construction: Build narrow, targeted queries from normalized metadata
  */
-const constructInvestigationQuery = (normalizedTelemetry = {}, incidentIdentification = {}, evidenceCorrelation = {}) => {
+const constructInvestigationQuery = (normalizedTelemetry = {}, incidentIdentification = {}, evidenceCorrelation = {}, options = {}) => {
   const parts = [];
+
+  // Check for external LEAF_BOTTLENECK nodes in a Causal Trace DAG
+  const dagNodes = options.causalDag?.nodes || [];
+  const externalLeaf = dagNodes.find(n =>
+    (n.role === 'LEAF_BOTTLENECK' || n.isRootCause) &&
+    (n.domainCluster === 'Dependency' || /stripe|rds\.amazonaws\.com|api\.|twilio|auth0|openai/i.test(`${n.process} ${n.operation}`))
+  );
+  if (externalLeaf) {
+    const cleanTarget = sanitizeQueryTerm(`${externalLeaf.process} ${externalLeaf.operation}`).substring(0, 60);
+    return {
+      query: `${cleanTarget} service status outage`,
+      purpose: `Investigate external service outage for bottleneck span ${externalLeaf.process}`,
+      targetEntity: externalLeaf.process,
+      targetNodeId: externalLeaf.id
+    };
+  }
 
   // Check for specific external dependencies first
   const externalDep = (normalizedTelemetry.dependencies || []).find(d => 
@@ -285,7 +310,7 @@ const investigateExternalEvidence = async (normalizedTelemetry = {}, anomalyRepo
   }
 
   // 2. Selective enrichment check
-  const triggerDecision = shouldEnrichIncident(normalizedTelemetry, incidentIdentification, evidenceCorrelation);
+  const triggerDecision = shouldEnrichIncident(normalizedTelemetry, incidentIdentification, evidenceCorrelation, options);
   if (!triggerDecision.shouldEnrich && !options.force) {
     return {
       status: 'SKIPPED',
@@ -299,7 +324,7 @@ const investigateExternalEvidence = async (normalizedTelemetry = {}, anomalyRepo
   }
 
   // 3. Construct bounded query
-  const queryInfo = constructInvestigationQuery(normalizedTelemetry, incidentIdentification, evidenceCorrelation);
+  const queryInfo = constructInvestigationQuery(normalizedTelemetry, incidentIdentification, evidenceCorrelation, options);
 
   // 4. Handle Mock Mode (for unit tests)
   if (options.mock) {
@@ -309,6 +334,7 @@ const investigateExternalEvidence = async (normalizedTelemetry = {}, anomalyRepo
       status: 'COMPLETED',
       query: queryInfo.query,
       purpose: queryInfo.purpose,
+      targetNodeId: queryInfo.targetNodeId || null,
       totalResults: normalizedEvidence.length,
       retrievedAt: new Date().toISOString(),
       evidence: normalizedEvidence,
@@ -332,6 +358,7 @@ const investigateExternalEvidence = async (normalizedTelemetry = {}, anomalyRepo
       status: 'COMPLETED',
       query: queryInfo.query,
       purpose: queryInfo.purpose,
+      targetNodeId: queryInfo.targetNodeId || null,
       totalResults: searchResponse.total_results || normalizedEvidence.length,
       retrievedAt: new Date().toISOString(),
       evidence: normalizedEvidence,

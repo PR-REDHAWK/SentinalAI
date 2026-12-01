@@ -13,6 +13,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@dagrejs/graphlib": "^4.0.8",
     "@google/genai": "^2.15.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",

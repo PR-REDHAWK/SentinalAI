@@ -65,6 +65,23 @@ const checkEvents = (events = [], pattern) => {
 };
 
 /**
+ * Helper to check logs correlated to failing spans in traceBuffer
+ */
+const checkCorrelatedSpanLogs = (traceBuffer = [], pattern) => {
+  const matched = [];
+  for (const span of traceBuffer || []) {
+    if (span.status === 'ERROR' || (span.anomalyScore && span.anomalyScore >= 60)) {
+      for (const log of span.correlatedLogs || []) {
+        if (pattern.test(log.message || '')) {
+          matched.push({ span, log });
+        }
+      }
+    }
+  }
+  return matched;
+};
+
+/**
  * Helper to check recent deployments
  */
 const getRecentDeployment = (deployments = [], referenceTime = new Date(), maxMinutesAgo = 90) => {
@@ -133,13 +150,16 @@ const INCIDENT_SIGNATURES = [
       }
 
       const poolLogs = checkLogs(logs, /connection|pool|lock|waiting for|superuser/i);
-      if (poolLogs.length > 0) {
-        score += 20;
+      const spanPoolLogs = checkCorrelatedSpanLogs(telemetry.traceBuffer, /connection|pool|lock|waiting for|superuser/i);
+      if (poolLogs.length > 0 || spanPoolLogs.length > 0) {
+        const weight = spanPoolLogs.length > 0 ? 30 : 20;
+        score += weight;
+        const sampleMsg = (spanPoolLogs[0]?.log.message || poolLogs[0]?.message || '').substring(0, 90);
         supporting.push({
-          signal: 'database_logs',
+          signal: spanPoolLogs.length > 0 ? 'span_correlated_db_logs' : 'database_logs',
           type: 'log_evidence',
-          weight: 20,
-          description: `Database engine logs report connection pool congestion/lock contention: "${poolLogs[0].message.substring(0, 90)}..."`
+          weight,
+          description: `Database engine logs${spanPoolLogs.length > 0 ? ' (correlated to failing span)' : ''} report connection pool congestion: "${sampleMsg}..."`
         });
       }
 
@@ -617,13 +637,16 @@ const INCIDENT_SIGNATURES = [
       }
 
       const timeoutLogs = checkLogs(logs, /timeout|socket hangup|504 Gateway|connection refused|circuit breaker/i);
-      if (timeoutLogs.length > 0) {
-        score += 25;
+      const spanTimeoutLogs = checkCorrelatedSpanLogs(telemetry.traceBuffer, /timeout|socket hangup|504|connection refused|circuit breaker|rate limit/i);
+      if (timeoutLogs.length > 0 || spanTimeoutLogs.length > 0) {
+        const weight = spanTimeoutLogs.length > 0 ? 35 : 25;
+        score += weight;
+        const sampleMsg = (spanTimeoutLogs[0]?.log.message || timeoutLogs[0]?.message || '').substring(0, 90);
         supporting.push({
-          signal: 'dependency_logs',
+          signal: spanTimeoutLogs.length > 0 ? 'span_correlated_dependency_logs' : 'dependency_logs',
           type: 'log_evidence',
-          weight: 25,
-          description: `Upstream service reports connection timeouts to downstream service: "${timeoutLogs[0].message.substring(0, 90)}..."`
+          weight,
+          description: `Upstream service reports timeouts${spanTimeoutLogs.length > 0 ? ' (correlated to failing leaf span)' : ''}: "${sampleMsg}..."`
         });
       }
 

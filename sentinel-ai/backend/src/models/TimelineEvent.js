@@ -9,7 +9,7 @@ const timelineEventSchema = new mongoose.Schema({
   event: {
     type: String,
     required: true,
-    enum: ['deployment', 'alert', 'metric', 'incident', 'ai', 'resolution', 'action', 'cron', 'external']
+    enum: ['deployment', 'alert', 'metric', 'incident', 'ai', 'resolution', 'action', 'cron', 'external', 'enrichment', 'trace']
   },
   title: {
     type: String,

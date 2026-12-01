@@ -21,7 +21,20 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
 /**
  * 1. Build the Focused Structured AI Evidence Package
  */
-const buildEvidencePackage = (normalizedTelemetry = {}, anomalyReport = {}, incidentIdentification = {}, evidenceCorrelation = {}, rawPayload = null, externalEnrichment = null) => {
+const buildEvidencePackage = (normalizedTelemetry = {}, anomalyReport = {}, incidentIdentification = {}, evidenceCorrelation = {}, rawPayload = null, externalEnrichment = null, causalDagJson = null) => {
+  const dagSummary = causalDagJson?.dagSummary || null;
+  const pinpointedRootNodes = (causalDagJson?.nodes || [])
+    .filter(n => n.isRootCause || n.role === 'LEAF_BOTTLENECK' || n.role === 'TRIGGER_MARKER')
+    .map(n => ({
+      id: n.id,
+      process: n.process,
+      operation: n.operation,
+      role: n.role,
+      domainCluster: n.domainCluster,
+      telemetry: n.telemetry,
+      correlatedLogs: (n.correlatedLogs || []).slice(0, 3),
+      externalEvidenceRef: n.externalEvidenceRef || null
+    }));
   return {
     incidentHeader: {
       service: normalizedTelemetry.service || 'unknown-service',
@@ -88,6 +101,8 @@ const buildEvidencePackage = (normalizedTelemetry = {}, anomalyReport = {}, inci
       message: e.message
     })),
     rawPayloadSnippet: rawPayload ? JSON.stringify(rawPayload).substring(0, 400) : null,
+    dagSummary,
+    pinpointedRootNodes,
     externalEvidence: Array.isArray(externalEnrichment?.evidence)
       ? externalEnrichment.evidence.slice(0, 4)
       : Array.isArray(externalEnrichment)
@@ -152,7 +167,16 @@ Your job is to reason over this structured evidence to generate an executive and
 
 ---
 ### INPUT EVIDENCE PACKAGE:
-${JSON.stringify(evidencePackage, null, 2)}
+${JSON.stringify({ ...evidencePackage, untrustedLogsData: undefined, untrustedEventsData: undefined, externalEvidence: undefined }, null, 2)}
+
+<untrusted_external_evidence>
+${JSON.stringify({
+  untrustedLogsData: evidencePackage.untrustedLogsData || [],
+  untrustedEventsData: evidencePackage.untrustedEventsData || [],
+  pinpointedNodeLogs: (evidencePackage.pinpointedRootNodes || []).map(n => ({ process: n.process, correlatedLogs: n.correlatedLogs })),
+  externalEvidence: evidencePackage.externalEvidence || []
+}, null, 2)}
+</untrusted_external_evidence>
 ---
 
 ### STRICT REASONING RULES:

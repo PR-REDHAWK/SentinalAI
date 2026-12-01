@@ -35,6 +35,18 @@ const incidentSchema = new mongoose.Schema({
     type: String,
     default: null,
   },
+  traceId: {
+    type: String,
+    default: null,
+  },
+  traceBuffer: {
+    type: [mongoose.Schema.Types.Mixed],
+    default: [],
+  },
+  causalDagJson: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null,
+  },
   rawPayload: {
     type: mongoose.Schema.Types.Mixed,
     default: null,

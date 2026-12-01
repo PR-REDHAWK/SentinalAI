@@ -6,6 +6,7 @@ const { normalizeTelemetry } = require('../services/telemetryNormalizer');
 const { detectAnomalies } = require('../services/anomalyDetector');
 const { identifyIncident } = require('../services/incidentIdentifier');
 const { correlateEvidence } = require('../services/evidenceCorrelator');
+const { buildCausalTraceDag } = require('../services/traceDagBuilder');
 const { buildEvidencePackage, reasonOverIncident } = require('../services/ai/geminiReasoningService');
 const { investigateExternalEvidence } = require('../services/tinyFishService');
 
@@ -30,15 +31,35 @@ const processWebhook = async (req, res, source) => {
     // 4. Run cross-signal correlation & root-cause evidence engine (Phase 4)
     const evidenceCorrelation = correlateEvidence(normalizedTelemetry, anomalyReport, incidentIdentification);
 
-    // 4.5 NEW: TinyFish External Public Web Intelligence Enrichment
+    // 4.1 Build @dagrejs/graphlib Causal Trace DAG when traceBuffer is present
+    let causalDagJson = null;
+    if (Array.isArray(normalizedTelemetry.traceBuffer) && normalizedTelemetry.traceBuffer.length > 0) {
+      causalDagJson = buildCausalTraceDag({
+        incidentId: 'pending',
+        normalizedTelemetry,
+        anomalyReport,
+        incidentIdentification,
+        evidenceCorrelation
+      });
+    }
+
+    // 4.5 TinyFish External Public Web Intelligence Enrichment
     let externalEnrichment = null;
     try {
       externalEnrichment = await investigateExternalEvidence(
         normalizedTelemetry,
         anomalyReport,
         incidentIdentification,
-        evidenceCorrelation
+        evidenceCorrelation,
+        { causalDag: causalDagJson }
       );
+      if (causalDagJson && externalEnrichment?.status === 'COMPLETED' && (externalEnrichment.evidence || []).length > 0) {
+        const targetNode = causalDagJson.nodes.find(n => n.id === externalEnrichment.targetNodeId)
+          || causalDagJson.nodes.find(n => n.role === 'LEAF_BOTTLENECK' || n.isRootCause);
+        if (targetNode) {
+          targetNode.externalEvidenceRef = externalEnrichment.evidence[0];
+        }
+      }
     } catch (enrichErr) {
       console.warn('TinyFish enrichment error:', enrichErr.message);
       externalEnrichment = {
@@ -48,14 +69,15 @@ const processWebhook = async (req, res, source) => {
       };
     }
 
-    // 5. Construct Phase 5 Structured AI Evidence Package (including external intelligence)
+    // 5. Construct Phase 5 Structured AI Evidence Package (including external intelligence & causal DAG)
     const evidencePackage = buildEvidencePackage(
       normalizedTelemetry,
       anomalyReport,
       incidentIdentification,
       evidenceCorrelation,
       payload,
-      externalEnrichment
+      externalEnrichment,
+      causalDagJson
     );
 
     // 6. Create a base incident with deterministic intelligence and PENDING AI status
@@ -67,6 +89,9 @@ const processWebhook = async (req, res, source) => {
       affectedService: normalizedTelemetry?.service || 'Unknown',
       affectedRegion: normalizedTelemetry?.region || 'Global',
       source: source.toLowerCase(),
+      traceId: normalizedTelemetry?.traceId || null,
+      traceBuffer: normalizedTelemetry?.traceBuffer || [],
+      causalDagJson,
       rawPayload: payload,
       normalizedTelemetry: normalizedTelemetry,
       anomalies: anomalyReport.anomalies || [],
@@ -90,6 +115,12 @@ const processWebhook = async (req, res, source) => {
       aiAnalysisStatus: 'PENDING',
       status: 'Investigating'
     });
+
+    // Stamp real MongoDB incidentId onto causalDagJson if present
+    if (causalDagJson) {
+      causalDagJson.incidentId = String(initialIncident._id);
+      await Incident.findByIdAndUpdate(initialIncident._id, { causalDagJson });
+    }
 
     // 7. Emit 'new-incident' socket event to frontend immediately with deterministic intelligence
     if (io) {
@@ -142,6 +173,9 @@ const processWebhook = async (req, res, source) => {
         affectedService: normalizedTelemetry?.service || 'Unknown',
         affectedRegion: normalizedTelemetry?.region || 'Global',
         source: source.toLowerCase(),
+        traceId: normalizedTelemetry?.traceId || null,
+        traceBuffer: normalizedTelemetry?.traceBuffer || [],
+        causalDagJson,
         rawPayload: payload,
         normalizedTelemetry: normalizedTelemetry,
         anomalies: anomalyReport.anomalies || [],
@@ -234,4 +268,11 @@ exports.cloudwatchWebhook = asyncHandler(async (req, res, next) => {
 // @access  Public
 exports.kubernetesWebhook = asyncHandler(async (req, res, next) => {
   await processWebhook(req, res, 'Kubernetes');
+});
+
+// @desc    Handle Distributed Trace Webhook (OTLP, Datadog APM, Jaeger, AWS X-Ray)
+// @route   POST /api/webhooks/traces
+// @access  Public
+exports.tracesWebhook = asyncHandler(async (req, res, next) => {
+  await processWebhook(req, res, 'Traces');
 });

@@ -5,6 +5,7 @@ const {
   createIncident,
   getAllIncidents,
   getIncidentById,
+  getIncidentDagJson,
   updateIncident,
   deleteIncident
 } = require('../controllers/IncidentController');
@@ -37,5 +38,7 @@ router.route('/:id')
   .get(getIncidentById)
   .put(protect, updateValidation, validateRequest, updateIncident)
   .delete(protect, deleteIncident);
+
+router.get('/:id/dag.json', getIncidentDagJson);
 
 module.exports = router;
