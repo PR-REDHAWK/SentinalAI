@@ -23,18 +23,16 @@ const navItems = [
 
 export const Sidebar = () => {
   return (
-    <aside className="w-64 glass-panel border-r border-slate-800/80 flex flex-col justify-between min-h-screen sticky top-0 z-30">
+    <aside className="w-64 glass-panel border-r border-white/[0.07] flex flex-col justify-between min-h-screen sticky top-0 z-30">
       {/* Top Header */}
       <div>
-        <div className="p-5 flex items-center gap-3 border-b border-slate-800/80">
-          <div className="p-2 rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-500/20">
-            <ShieldAlert className="w-6 h-6" />
-          </div>
+        <div className="p-6 flex items-center gap-3 border-b border-white/[0.07]">
+          <ShieldAlert className="w-5 h-5 text-indigo-400 shrink-0" />
           <div>
-            <h1 className="text-lg font-extrabold tracking-tight text-slate-100">
+            <h1 className="text-lg font-medium tracking-tight text-slate-100">
               Sentinel<span className="text-indigo-400">AI</span>
             </h1>
-            <p className="text-[11px] text-slate-400 font-mono">Incident Intelligence</p>
+            <p className="text-xs text-slate-400">Incident intelligence</p>
           </div>
         </div>
 
@@ -47,9 +45,9 @@ export const Sidebar = () => {
                 key={item.path}
                 to={item.path}
                 className={({ isActive }) =>
-                  `flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all group ${
+                  `flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 ease-out group ${
                     isActive
-                      ? 'bg-indigo-600/15 text-indigo-300 border border-indigo-500/30 shadow-md shadow-indigo-600/10'
+                      ? 'bg-indigo-600/15 text-indigo-300'
                       : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
                   }`
                 }
@@ -57,11 +55,15 @@ export const Sidebar = () => {
                 {({ isActive }) => (
                   <>
                     <div className="flex items-center gap-3">
-                      <Icon className={`w-4 h-4 transition-colors ${isActive ? 'text-indigo-400' : 'text-slate-400 group-hover:text-slate-200'}`} />
+                      <Icon className={`w-4 h-4 transition-colors duration-200 ease-out ${isActive ? 'text-indigo-400' : 'text-slate-400 group-hover:text-slate-200'}`} />
                       <span>{item.name}</span>
                     </div>
                     {isActive && (
-                      <motion.div layoutId="activeDot" className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
+                      <motion.div
+                        layoutId="activeDot"
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        className="w-1.5 h-1.5 rounded-full bg-indigo-400"
+                      />
                     )}
                   </>
                 )}
@@ -73,17 +75,17 @@ export const Sidebar = () => {
 
       {/* AI Assistant Banner Footer */}
       <div className="p-4">
-        <div className="p-3.5 rounded-xl bg-slate-900/80 text-xs space-y-2 relative overflow-hidden">
-          <div className="flex items-center gap-2 text-indigo-300 font-semibold">
-            <Sparkles className="w-4 h-4 text-indigo-400 animate-pulse" />
-            <span>AI Copilot Active</span>
+        <div className="p-4 rounded-xl bg-slate-900/80 border border-white/[0.06] text-xs space-y-2">
+          <div className="flex items-center gap-2 text-indigo-300 font-medium">
+            <Sparkles className="w-4 h-4 text-indigo-400" />
+            <span>AI Copilot active</span>
           </div>
-          <p className="text-slate-400 leading-relaxed text-[11px]">
-            Correlating live logs and metrics in real-time.
+          <p className="text-slate-400 leading-relaxed text-xs">
+            Correlating live logs and metrics in real time.
           </p>
-          <div className="pt-1 flex items-center justify-between text-indigo-400 text-[11px] font-medium">
-            <span>Status: Engine Ready</span>
-            <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+          <div className="pt-1 flex items-center justify-between text-slate-400 text-xs">
+            <span>Engine ready</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
           </div>
         </div>
       </div>

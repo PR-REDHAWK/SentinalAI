@@ -23,7 +23,7 @@ export const IncidentsList = () => {
       <div className="flex items-center justify-center h-full min-h-[60vh]">
         <div className="flex flex-col items-center gap-4 text-slate-400">
           <div className="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
-          <p className="text-sm animate-pulse">Fetching incident history...</p>
+          <p className="text-sm">Fetching incident history...</p>
         </div>
       </div>
     );
@@ -43,11 +43,11 @@ export const IncidentsList = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-100">All System Incidents</h1>
+          <h1 className="text-2xl font-medium tracking-tight text-slate-100">All system incidents</h1>
           <p className="text-xs text-slate-400 mt-1">Browse, filter, and review active and historical system outages.</p>
         </div>
-        <Button variant="gradient" icon={Plus} onClick={() => navigate('/report')}>
-          Report Incident
+        <Button variant="primary" icon={Plus} onClick={() => navigate('/report')}>
+          Report incident
         </Button>
       </div>
 
@@ -124,7 +124,7 @@ export const IncidentsList = () => {
           onAction={searchTerm || severityFilter !== 'All' || statusFilter !== 'All' ? undefined : () => navigate('/simulator')}
         />
       ) : viewMode === 'table' ? (
-        <div className="glass-panel rounded-xl p-5">
+        <div className="glass-panel rounded-xl p-6">
           <IncidentTable incidents={filteredIncidents} />
         </div>
       ) : (

@@ -9,50 +9,50 @@ export const IncidentTable = ({ incidents = [] }) => {
     <div className="w-full overflow-x-auto">
       <table className="w-full text-left border-collapse">
         <thead>
-          <tr className="border-b border-slate-800 text-xs font-semibold text-slate-400 uppercase tracking-wider bg-slate-900/40">
-            <th className="py-3.5 px-4">ID</th>
-            <th className="py-3.5 px-4">Incident Title</th>
-            <th className="py-3.5 px-4">Severity</th>
-            <th className="py-3.5 px-4">Status</th>
-            <th className="py-3.5 px-4">Affected Service</th>
-            <th className="py-3.5 px-4">AI Score</th>
-            <th className="py-3.5 px-4 text-right">Actions</th>
+          <tr className="border-b border-white/10 text-xs font-medium text-slate-400 bg-slate-900/40">
+            <th className="py-3 px-4">ID</th>
+            <th className="py-3 px-4">Incident Title</th>
+            <th className="py-3 px-4">Severity</th>
+            <th className="py-3 px-4">Status</th>
+            <th className="py-3 px-4">Affected Service</th>
+            <th className="py-3 px-4">AI Score</th>
+            <th className="py-3 px-4 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-800/60 text-sm">
+        <tbody className="divide-y divide-white/[0.06] text-sm">
           {incidents.map((inc) => (
-            <tr key={inc.id} className="hover:bg-slate-800/40 transition-colors group">
-              <td className="py-3.5 px-4 font-mono text-xs font-semibold text-indigo-400">
+            <tr key={inc.id} className="hover:bg-slate-800/40 transition-colors duration-200 ease-out group">
+              <td className="py-3 px-4 font-mono text-xs font-medium text-indigo-400">
                 {inc.id}
               </td>
-              <td className="py-3.5 px-4">
-                <Link to={`/incidents/${inc.id}`} className="font-medium text-slate-200 group-hover:text-indigo-400 transition-colors line-clamp-1">
+              <td className="py-3 px-4">
+                <Link to={`/incidents/${inc.id}`} className="font-medium text-slate-200 group-hover:text-indigo-400 transition-colors duration-200 ease-out line-clamp-1">
                   {inc.title}
                 </Link>
-                <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{inc.category} • {inc.region}</p>
+                <p className="text-xs text-slate-500 line-clamp-1 mt-1">{inc.category} · {inc.region}</p>
               </td>
-              <td className="py-3.5 px-4">
+              <td className="py-3 px-4">
                 <SeverityBadge severity={inc.severity} size="sm" />
               </td>
-              <td className="py-3.5 px-4">
+              <td className="py-3 px-4">
                 <StatusBadge status={inc.status} size="sm" />
               </td>
-              <td className="py-3.5 px-4 text-slate-300 text-xs font-mono">
+              <td className="py-3 px-4 text-slate-300 text-xs font-mono">
                 {inc.affectedService}
               </td>
-              <td className="py-3.5 px-4">
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-400">
+              <td className="py-3 px-4">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-indigo-400">
                   <Sparkles className="w-3 h-3" />
                   {inc.confidenceScore}%
                 </span>
               </td>
-              <td className="py-3.5 px-4 text-right">
+              <td className="py-3 px-4 text-right">
                 <Link
                   to={`/incidents/${inc.id}`}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-indigo-400 transition-colors"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-indigo-400 transition-colors duration-200 ease-out"
                 >
                   View
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ExternalLink className="w-3 h-3" />
                 </Link>
               </td>
             </tr>

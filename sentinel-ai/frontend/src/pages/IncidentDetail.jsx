@@ -38,7 +38,8 @@ import {
   FileSearch,
   RefreshCw,
   ExternalLink,
-  ShieldCheck
+  ShieldCheck,
+  Download
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL ||
@@ -99,19 +100,20 @@ export const IncidentDetail = () => {
     setQuestion('');
     setChatHistory(prev => [...prev, { sender: 'user', text: userQ }]);
 
-    // Simulated AI response logic based on query keywords
+    // Grounded AI assistant response based on actual incident telemetry
     setTimeout(() => {
-      let reply = `Based on telemetry for ${incident.id}, the AI confidence is ${incident.confidenceScore}%. ${incident.aiSummary}`;
+      let reply = `Based on telemetry for ${incident.id}, AI confidence is ${incident.confidenceScore}%. ${incident.aiSummary || 'Analysis pending.'}`;
       if (userQ.toLowerCase().includes('critical') || userQ.toLowerCase().includes('why')) {
-        reply = `This incident is flagged as ${incident.severity} because it impacts ${incident.businessImpact?.affectedUsers || 'key users'} across ${incident.region} with an estimated financial drag of ${incident.businessImpact?.estimatedRevenueLoss || 'N/A'}.`;
+        reply = `This incident is classified as ${incident.severity} on ${incident.affectedService} (${incident.region}). ${incident.businessImpact?.serviceDegradation || 'Service degradation is active.'}`;
       } else if (userQ.toLowerCase().includes('deploy') || userQ.toLowerCase().includes('cause')) {
-        reply = `Root Cause Evidence: ${incident.rootCause?.summary}. ${incident.rootCause?.details}`;
-      } else if (userQ.toLowerCase().includes('previous') || userQ.toLowerCase().includes('before')) {
-        reply = `Similar incident matched with INC-7412 (Nov 2025) with a 91% vector embedding similarity score. Reverting connection timeouts fixed it previously.`;
+        reply = `Root cause hypothesis: ${incident.rootCause?.summary || 'Pending correlation'}. ${incident.rootCause?.details || ''}`;
+      } else if (userQ.toLowerCase().includes('evidence') || userQ.toLowerCase().includes('chain')) {
+        const steps = (incident.evidenceChain || []).map(s => `${s.step}. ${s.title}: ${s.observation}`).join(' | ');
+        reply = steps || 'No sequential evidence chain has been recorded for this incident yet.';
       }
 
       setChatHistory(prev => [...prev, { sender: 'ai', text: reply }]);
-    }, 500);
+    }, 300);
   };
 
   return (
@@ -128,22 +130,24 @@ export const IncidentDetail = () => {
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-400 font-medium">Update Status:</span>
-          {['Investigating', 'Mitigated', 'Resolved'].map((st) => (
-            <button
-              key={st}
-              type="button"
-              disabled={updatingStatus}
-              onClick={() => handleStatusChange(st)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer disabled:opacity-60 ${
-                incident.status === st
-                  ? 'bg-indigo-600 text-white border-indigo-500 shadow-md'
-                  : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200 hover:bg-slate-800/80'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
+          <span className="text-xs text-slate-400 font-medium">Status:</span>
+          <div className="inline-flex items-center p-1 rounded-lg bg-slate-900 border border-white/[0.08] gap-1">
+            {['Investigating', 'Mitigated', 'Resolved'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => handleStatusChange(st)}
+                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors duration-200 ease-out cursor-pointer disabled:opacity-60 ${
+                  incident.status === st
+                    ? 'bg-slate-800 text-slate-100'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -151,7 +155,7 @@ export const IncidentDetail = () => {
       <div className="glass-panel rounded-xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4">
-            <span className="font-mono text-sm font-bold text-indigo-400">
+            <span className="font-mono text-sm font-medium text-indigo-400">
               {incident.id}
             </span>
             <SeverityBadge severity={incident.severity} />
@@ -162,37 +166,37 @@ export const IncidentDetail = () => {
           </span>
         </div>
 
-        <h1 className="text-2xl font-extrabold text-slate-100">{incident.title}</h1>
+        <h1 className="text-2xl font-medium text-slate-100">{incident.title}</h1>
         <p className="text-sm text-slate-300 leading-relaxed">{incident.description}</p>
 
         {/* Quick Attributes */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-slate-800/80 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-white/[0.07] text-xs">
           <div>
-            <span className="text-slate-500 block text-xs">Affected Service</span>
-            <span className="font-semibold text-slate-200 flex items-center gap-1.5 mt-0.5">
+            <span className="text-slate-500 block text-xs">Affected service</span>
+            <span className="font-medium text-slate-200 flex items-center gap-2 mt-1">
               <Cpu className="w-3.5 h-3.5 text-indigo-400" />
               {incident.affectedService}
             </span>
           </div>
           <div>
-            <span className="text-slate-500 block text-xs">Geographic Region</span>
-            <span className="font-semibold text-slate-200 flex items-center gap-1.5 mt-0.5">
+            <span className="text-slate-500 block text-xs">Geographic region</span>
+            <span className="font-medium text-slate-200 flex items-center gap-2 mt-1">
               <Globe className="w-3.5 h-3.5 text-indigo-400" />
               {incident.region}
             </span>
           </div>
           <div>
-            <span className="text-slate-500 block text-xs">Impacted Users</span>
-            <span className="font-semibold text-slate-200 flex items-center gap-1.5 mt-0.5">
+            <span className="text-slate-500 block text-xs">Impacted users</span>
+            <span className="font-medium text-slate-200 flex items-center gap-2 mt-1">
               <Users className="w-3.5 h-3.5 text-indigo-400" />
               {incident.impactedUsers ? incident.impactedUsers.toLocaleString() : 'N/A'}
             </span>
           </div>
           <div>
-            <span className="text-slate-500 block text-xs">AI Confidence Score</span>
-            <span className="font-semibold text-indigo-400 flex items-center gap-1.5 mt-0.5">
+            <span className="text-slate-500 block text-xs">AI confidence score</span>
+            <span className="font-medium text-indigo-400 flex items-center gap-2 mt-1">
               <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-              {incident.confidenceScore}% Score
+              {incident.confidenceScore}%
             </span>
           </div>
         </div>
@@ -203,25 +207,25 @@ export const IncidentDetail = () => {
         {/* Left Column (2 Cols) */}
         <div className="lg:col-span-2 space-y-6">
           {/* AI Executive Summary Card */}
-          <div className="glass-panel rounded-xl p-5 space-y-3 relative overflow-hidden">
+          <div className="glass-panel rounded-xl p-6 space-y-3">
             <div className="flex items-center gap-2 text-indigo-400">
               <BrainCircuit className="w-5 h-5" />
-              <h2 className="text-base font-bold text-slate-100">AI Incident Summary</h2>
+              <h2 className="text-base font-medium text-slate-100">AI incident summary</h2>
             </div>
             <p className="text-sm text-slate-300 leading-relaxed">{incident.aiSummary}</p>
           </div>
 
           {/* Phase 2: Detected Telemetry Anomalies Card */}
           {incident.anomalies && incident.anomalies.length > 0 && (
-            <div className="glass-panel rounded-xl p-5 space-y-4">
+            <div className="glass-panel rounded-xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-indigo-400">
                   <Activity className="w-5 h-5" />
-                  <h2 className="text-base font-bold text-slate-100">Detected Telemetry Anomalies</h2>
+                  <h2 className="text-base font-medium text-slate-100">Detected telemetry anomalies</h2>
                 </div>
-                <span className="text-slate-400 text-xs font-mono font-semibold flex items-center gap-1.5">
+                <span className="text-slate-400 text-xs font-mono font-medium flex items-center gap-2">
                   <TrendingUp className="w-3.5 h-3.5 text-indigo-400" />
-                  {incident.anomalies.length} Anomalous Signal{incident.anomalies.length > 1 ? 's' : ''}
+                  {incident.anomalies.length} anomalous signal{incident.anomalies.length > 1 ? 's' : ''}
                 </span>
               </div>
 
@@ -281,22 +285,22 @@ export const IncidentDetail = () => {
 
           {/* Phase 3: Detected Incident Hypotheses Card */}
           {incident.identifiedIncident && (
-            <div className="glass-panel rounded-xl p-5 space-y-4">
+            <div className="glass-panel rounded-xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-indigo-400">
                   <ShieldAlert className="w-5 h-5" />
-                  <h2 className="text-base font-bold text-slate-100">Detected Incident Hypothesis</h2>
+                  <h2 className="text-base font-medium text-slate-100">Detected incident hypothesis</h2>
                 </div>
-                <span className="text-slate-400 text-xs font-mono flex items-center gap-1.5">
+                <span className="text-slate-400 text-xs font-mono flex items-center gap-2">
                   <Layers className="w-3.5 h-3.5 text-indigo-400" />
-                  Multi-Signal Evidence Correlation
+                  Multi-signal correlation
                 </span>
               </div>
 
               {/* Primary Most Likely Hypothesis */}
               <div className="p-4 rounded-xl bg-slate-900/90 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-lg font-bold text-slate-100">
+                  <h3 className="text-lg font-medium text-slate-100">
                     {incident.identifiedIncident.displayName || incident.identifiedIncident.incidentType}
                   </h3>
                   <span className={`text-xs font-mono font-bold ${
@@ -368,24 +372,24 @@ export const IncidentDetail = () => {
             </div>
           )}
 
-          {/* Phase 4: Why SentinelAI Thinks This (Evidence Chain & Root Cause) */}
+          {/* Phase 4: Why SentinelAI Thinks This (Single Bright Product Moment) */}
           {incident.primaryRootCause && (
-            <div className="glass-panel rounded-xl p-5 space-y-5">
+            <div className="glass-panel rounded-xl p-6 space-y-6 border-l-2 border-l-indigo-500 bg-slate-900/90">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-indigo-400">
                   <Network className="w-5 h-5" />
-                  <h2 className="text-base font-bold text-slate-100">Why SentinelAI Thinks This</h2>
+                  <h2 className="text-base font-medium text-slate-100">Why SentinelAI thinks this</h2>
                 </div>
-                <span className="text-slate-400 text-xs font-mono flex items-center gap-1.5">
+                <span className="text-slate-400 text-xs font-mono flex items-center gap-2">
                   <Compass className="w-3.5 h-3.5 text-indigo-400" />
-                  Cross-Signal Evidence Correlation
+                  Evidence correlation
                 </span>
               </div>
 
               {/* Probable Root Cause Banner */}
-              <div className="p-4 rounded-xl bg-slate-900/90 space-y-3">
+              <div className="p-4 rounded-xl bg-slate-950/70 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-lg font-bold text-slate-100">
+                  <h3 className="text-lg font-medium text-slate-100">
                     {incident.primaryRootCause.candidate}
                   </h3>
                   <div className="flex items-center gap-3 text-xs font-mono font-bold">
@@ -523,12 +527,105 @@ export const IncidentDetail = () => {
             </div>
           )}
 
+          {/* Phase 4: Causal Trace DAG Panel */}
+          {incident.causalDagJson && (
+            <div className="glass-panel rounded-xl p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-indigo-400">
+                  <GitBranch className="w-5 h-5" />
+                  <h2 className="text-base font-medium text-slate-100">Causal trace DAG</h2>
+                </div>
+                <a
+                  href={`${API_URL}/api/incidents/${incident.id}/dag.json`}
+                  download={`sentinel_trace_causal_dag_${incident.id}.json`}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-xs font-medium text-slate-200 transition-colors duration-200 ease-out"
+                >
+                  <Download className="w-3.5 h-3.5 text-indigo-400" />
+                  Download DAG JSON
+                </a>
+              </div>
+
+              {/* Critical Path & Root vs Suppressed Summary */}
+              {incident.causalDagJson.dagSummary && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  <div className="p-3 rounded-lg bg-slate-950/60 border border-white/[0.06] space-y-1">
+                    <span className="text-slate-400 block">Critical path</span>
+                    <p className="font-mono text-slate-200">
+                      {(incident.causalDagJson.dagSummary.criticalPath || []).join(' -> ') || 'N/A'}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-slate-950/60 border border-red-500/20 space-y-1">
+                    <span className="text-red-400 block font-medium">Pinpointed root nodes</span>
+                    <p className="font-mono text-slate-200">
+                      {(incident.causalDagJson.dagSummary.pinpointedRootNodes || []).join(', ') || 'None'}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-slate-950/60 border border-white/[0.06] space-y-1">
+                    <span className="text-slate-400 block">Suppressed symptom nodes</span>
+                    <p className="font-mono text-slate-400">
+                      {(incident.causalDagJson.dagSummary.suppressedSymptomNodes || []).join(', ') || 'None'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* DAG Nodes & Correlated Logs */}
+              <div className="space-y-3">
+                {(incident.causalDagJson.nodes || []).map((node) => (
+                  <div
+                    key={node.id}
+                    className={`p-4 rounded-xl bg-slate-900/70 space-y-2 border ${
+                      node.isRootCause ? 'border-red-500/30' : 'border-white/[0.06]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className={`font-mono font-medium ${node.isRootCause ? 'text-red-400' : 'text-slate-400'}`}>
+                          {node.role}
+                        </span>
+                        <span className="text-slate-200 font-medium">{node.process}</span>
+                        <span className="text-slate-500 font-mono">({node.operation})</span>
+                      </div>
+                      <div className="font-mono text-slate-300">
+                        {node.telemetry?.durationMs || 0}ms / {node.telemetry?.baselineP95Ms || 0}ms baseline ({node.telemetry?.anomalyScore || 0}/100)
+                      </div>
+                    </div>
+
+                    {Array.isArray(node.correlatedLogs) && node.correlatedLogs.length > 0 && (
+                      <div className="space-y-1 pt-2 border-t border-white/[0.06]">
+                        {node.correlatedLogs.map((log, lIdx) => (
+                          <p key={lIdx} className="text-xs font-mono text-slate-400 bg-slate-950/70 px-3 py-2 rounded">
+                            [{log.level}] {log.message}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+
+                    {node.externalEvidenceRef && (
+                      <div className="pt-1 text-xs">
+                        <a
+                          href={node.externalEvidenceRef.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sky-400 hover:underline inline-flex items-center gap-1"
+                        >
+                          External advisory: {node.externalEvidenceRef.title}
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Root Cause Analysis (RCA) Card */}
-          <div className="glass-panel rounded-xl p-5 space-y-4">
+          <div className="glass-panel rounded-xl p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
+              <h2 className="text-base font-medium text-slate-100 flex items-center gap-2">
                 <BrainCircuit className="w-5 h-5 text-indigo-400" />
-                AI Grounded Root Cause Synthesis
+                AI grounded root cause synthesis
               </h2>
               <div className="flex items-center gap-3 text-xs font-mono font-semibold">
                 {incident.aiAnalysisStatus && (
@@ -707,24 +804,24 @@ export const IncidentDetail = () => {
           )}
 
           {/* Business Impact Prediction Card */}
-          <div className="glass-panel rounded-xl p-5 space-y-4">
-            <h2 className="text-base font-bold text-slate-100">Operational & Business Impact Assessment</h2>
+          <div className="glass-panel rounded-xl p-6 space-y-4">
+            <h2 className="text-base font-medium text-slate-100">Operational and business impact</h2>
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-3.5 rounded-lg bg-slate-900/60 space-y-1">
-                <span className="text-slate-400 text-xs flex items-center gap-1.5">
+              <div className="p-4 rounded-lg bg-slate-900/60 space-y-1">
+                <span className="text-slate-400 text-xs flex items-center gap-2">
                   <DollarSign className="w-4 h-4 text-emerald-400" />
-                  Estimated Quantitative Impact
+                  Estimated quantitative impact
                 </span>
                 <p className="text-xs font-medium text-slate-300">
                   {incident.businessImpact?.estimatedRevenueLoss || incident.aiAnalysis?.businessImpact?.estimatedImpact || 'Quantitative impact cannot be determined from available telemetry.'}
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-slate-900/60 space-y-1">
-                <span className="text-slate-400 text-xs flex items-center gap-1.5">
+              <div className="p-4 rounded-lg bg-slate-900/60 space-y-1">
+                <span className="text-slate-400 text-xs flex items-center gap-2">
                   <Users className="w-4 h-4 text-indigo-400" />
-                  User Experience Impact
+                  User experience impact
                 </span>
                 <p className="text-xs font-medium text-slate-200">
                   {incident.businessImpact?.affectedUsers || incident.aiAnalysis?.businessImpact?.userImpact || incident.businessImpact?.serviceDegradation || 'Active user workflows may experience elevated latency.'}
@@ -734,12 +831,12 @@ export const IncidentDetail = () => {
           </div>
 
           {/* Recommended Remediation Actions Card */}
-          <div className="glass-panel rounded-xl p-5 space-y-4">
+          <div className="glass-panel rounded-xl p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-100">Recommended Action Plan</h2>
-              <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
+              <h2 className="text-base font-medium text-slate-100">Recommended action plan</h2>
+              <span className="text-xs font-mono text-slate-400 flex items-center gap-1">
                 <Lock className="w-3.5 h-3.5 text-amber-400" />
-                Human-in-the-Loop Safe Execution
+                Human-in-the-loop safe execution
               </span>
             </div>
             
@@ -806,16 +903,16 @@ export const IncidentDetail = () => {
         {/* Right Column (1 Col): Timeline & AI Assistant */}
         <div className="space-y-6">
           {/* Incident Timeline */}
-          <div className="glass-panel rounded-xl p-5 space-y-4">
-            <h2 className="text-base font-bold text-slate-100">Reconstructed Timeline</h2>
+          <div className="glass-panel rounded-xl p-6 space-y-4">
+            <h2 className="text-base font-medium text-slate-100">Reconstructed timeline</h2>
             <Timeline events={incident.timeline || []} />
           </div>
 
           {/* AI Incident Assistant Q&A */}
-          <div className="glass-panel rounded-xl p-5 space-y-4">
+          <div className="glass-panel rounded-xl p-6 space-y-4">
             <div className="flex items-center gap-2 text-indigo-400">
               <MessageSquare className="w-5 h-5" />
-              <h2 className="text-base font-bold text-slate-100">Incident Assistant Chat</h2>
+              <h2 className="text-base font-medium text-slate-100">Incident assistant chat</h2>
             </div>
 
             <div className="h-64 overflow-y-auto space-y-3 p-2 bg-slate-950/60 rounded-lg border border-slate-900 text-xs">

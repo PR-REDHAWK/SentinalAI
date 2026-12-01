@@ -86,30 +86,31 @@ export const ReportIncident = () => {
     <div className="max-w-3xl mx-auto space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-100 flex items-center gap-2">
-          Report New System Outage
+        <h1 className="text-2xl font-medium tracking-tight text-slate-100 flex items-center gap-2">
+          Report new system outage
           <Sparkles className="w-5 h-5 text-indigo-400" />
         </h1>
         <p className="text-xs text-slate-400 mt-1">
-          Describe the issue in natural language or use voice reporting. SentinelAI will structure and correlate it instantly.
+          Describe the issue in natural language or use voice reporting. SentinelAI structures and correlates it.
         </p>
       </div>
 
       {/* Form Card */}
       <motion.div
-        initial={{ opacity: 0, y: 15 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
         className="glass-panel rounded-xl p-6 space-y-6 relative z-10"
       >
         {/* Voice Input Callout Box */}
-        <div className="p-4 rounded-xl bg-slate-900/80 flex items-center justify-between gap-4">
+        <div className="p-4 rounded-xl bg-slate-900/80 border border-white/[0.06] flex items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-indigo-300 font-semibold text-xs">
+            <div className="flex items-center gap-2 text-indigo-300 font-medium text-xs">
               <Sparkles className="w-4 h-4 text-indigo-400" />
-              <span>Natural Speech-to-Text Reporting</span>
+              <span>Natural speech-to-text reporting</span>
             </div>
             <p className="text-xs text-slate-400">
-              Click the microphone button and speak directly to log incident notes automatically.
+              Click the microphone button and speak directly to log incident notes.
             </p>
           </div>
 
@@ -119,14 +120,13 @@ export const ReportIncident = () => {
             size="md"
             icon={isRecording ? MicOff : Mic}
             onClick={handleVoiceToggle}
-            className={isRecording ? 'animate-pulse' : ''}
           >
-            {isRecording ? 'Listening...' : 'Voice Input'}
+            {isRecording ? 'Listening...' : 'Voice input'}
           </Button>
         </div>
 
         {/* Form Controls */}
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-6">
           <Input
             label="Incident Title"
             placeholder="e.g. EU Region API Gateway 504 Timeout Spikes"
@@ -201,11 +201,11 @@ export const ReportIncident = () => {
             </Button>
             <Button
               type="submit"
-              variant="gradient"
+              variant="primary"
               size="md"
               icon={Send}
             >
-              Run AI Analysis & Log Incident
+              Run AI analysis & log incident
             </Button>
           </div>
         </form>
@@ -215,50 +215,44 @@ export const ReportIncident = () => {
       <AnimatePresence>
         {showAIProcessingModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            {/* Backdrop with animated particles/grid feel */}
+            {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-slate-950/90 backdrop-blur-md bg-grid-pattern overflow-hidden flex items-center justify-center"
-            >
-              <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-600/20 rounded-full blur-[100px] animate-pulse" />
-              <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-sky-600/15 rounded-full blur-[100px] animate-pulse" style={{ animationDelay: '1s' }} />
-            </motion.div>
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="absolute inset-0 bg-slate-950/90 backdrop-blur-sm"
+            />
 
             {/* Modal Content */}
             <motion.div
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              initial={{ scale: 0.96, opacity: 0, y: 12 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: -20 }}
-              className="relative w-full max-w-lg glass-panel rounded-2xl p-8 shadow-[0_0_50px_-12px_rgba(99,102,241,0.4)] z-10 overflow-hidden"
+              exit={{ scale: 0.96, opacity: 0, y: -12 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="relative w-full max-w-lg glass-panel rounded-2xl p-8 z-10 overflow-hidden"
             >
-              {/* Top Logo and Glowing Effects */}
-              <div className="flex flex-col items-center justify-center text-center space-y-4 mb-8">
-                <div className="relative">
-                  <div className="absolute inset-0 bg-indigo-500 rounded-full blur-xl opacity-40 animate-pulse" />
-                  <div className="relative p-4 rounded-full bg-indigo-600 shadow-xl text-white">
-                    <ShieldAlert className="w-10 h-10" />
-                  </div>
+              <div className="flex items-start gap-4 mb-6">
+                <div className="p-3 rounded-xl bg-indigo-600/15 text-indigo-400 shrink-0">
+                  <ShieldAlert className="w-6 h-6" />
                 </div>
-                
                 <div>
-                  <h2 className="text-2xl font-bold tracking-tight text-white">
-                    {currentStep >= AI_PROCESSING_STEPS.length ? 'Analysis Complete' : 'Analyzing Incident...'}
+                  <h2 className="text-xl font-medium tracking-tight text-slate-100">
+                    {currentStep >= AI_PROCESSING_STEPS.length ? 'Analysis complete' : 'Analyzing incident...'}
                   </h2>
-                  <p className="text-sm text-slate-400 mt-2 max-w-[280px] mx-auto leading-relaxed">
-                    Our AI is processing the incident and generating intelligent insights.
+                  <p className="text-sm text-slate-400 mt-1 leading-relaxed">
+                    Extracting service identifiers, anomalies, and correlation signals.
                   </p>
                 </div>
               </div>
 
               {/* Progress Bar */}
-              <div className="w-full h-1.5 bg-slate-800 rounded-full mb-8 overflow-hidden relative">
+              <div className="w-full h-1.5 bg-slate-800 rounded-lg mb-8 overflow-hidden relative">
                 <motion.div 
-                  className="absolute top-0 left-0 h-full bg-indigo-500 rounded-full"
+                  className="absolute top-0 left-0 h-full bg-indigo-500 rounded-lg"
                   initial={{ width: 0 }}
                   animate={{ width: `${(Math.min(currentStep, AI_PROCESSING_STEPS.length) / AI_PROCESSING_STEPS.length) * 100}%` }}
-                  transition={{ ease: "easeInOut", duration: 0.8 }}
+                  transition={{ ease: [0.16, 1, 0.3, 1], duration: 0.4 }}
                 />
               </div>
 

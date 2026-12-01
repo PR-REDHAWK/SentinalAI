@@ -30,12 +30,12 @@ export const Timeline = ({ events = [] }) => {
         return (
           <div key={evt.id || idx} className="relative group">
             {/* Timeline node icon */}
-            <div className={`absolute -left-6 top-0.5 w-5.5 h-5.5 rounded-full border flex items-center justify-center ${colorClass} bg-slate-950`}>
+            <div className={`absolute -left-6 top-1 w-6 h-6 rounded-lg border flex items-center justify-center ${colorClass} bg-slate-950`}>
               <Icon className="w-3 h-3" />
             </div>
 
             {/* Content */}
-            <div className="glass-panel rounded-lg p-3.5 text-xs space-y-1">
+            <div className="glass-panel rounded-xl p-4 text-xs space-y-1">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-200">{evt.title}</span>
                 <span className="font-mono text-slate-500 text-[10px]">

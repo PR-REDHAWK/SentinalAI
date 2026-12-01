@@ -8,12 +8,13 @@ import { ArrowRight, Cpu, Clock, Users } from 'lucide-react';
 export const IncidentCard = ({ incident }) => {
   return (
     <motion.div
-      whileHover={{ y: -3 }}
-      className="glass-panel glass-panel-hover rounded-xl p-5 flex flex-col justify-between space-y-4"
+      whileHover={{ y: -2 }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      className="glass-panel glass-panel-hover rounded-xl p-6 flex flex-col justify-between space-y-4"
     >
       <div>
         <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="text-xs font-mono text-indigo-400 font-semibold">
+          <span className="text-xs font-mono text-indigo-400 font-medium">
             {incident.id}
           </span>
           <div className="flex items-center gap-3">
@@ -23,12 +24,12 @@ export const IncidentCard = ({ incident }) => {
         </div>
 
         <Link to={`/incidents/${incident.id}`} className="group">
-          <h4 className="text-base font-semibold text-slate-100 group-hover:text-indigo-400 transition-colors line-clamp-1">
+          <h4 className="text-base font-medium text-slate-100 group-hover:text-indigo-400 transition-colors duration-200 ease-out line-clamp-1">
             {incident.title}
           </h4>
         </Link>
 
-        <p className="text-xs text-slate-400 mt-1.5 line-clamp-2 leading-relaxed">
+        <p className="text-xs text-slate-400 mt-2 line-clamp-2 leading-relaxed">
           {incident.description}
         </p>
       </div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Activity, Cloud, Database, Box, Send, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Activity, Cloud, Database, Box, Send, AlertTriangle, CheckCircle2, GitBranch } from 'lucide-react';
 import axios from 'axios';
 import Button from '../components/Button';
 
@@ -152,6 +152,101 @@ const getSimulatorPayloads = () => {
           }
         }
       })
+    },
+    {
+      id: 'traces',
+      name: 'Distributed Trace + Log Cascade',
+      icon: GitBranch,
+      color: 'bg-indigo-600',
+      endpoint: '/api/webhooks/traces',
+      getPayload: () => {
+        const nowMs = Date.now();
+        const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
+        return {
+          traceId,
+          service: 'api-gateway',
+          region: 'us-east-1',
+          environment: 'production',
+          timestamp: new Date(nowMs).toISOString(),
+          spans: [
+            {
+              traceId,
+              spanId: '00f067aa0ba902b7',
+              parentSpanId: null,
+              process: 'api-gateway',
+              operation: 'POST /api/v1/checkout',
+              domainCluster: 'Traffic',
+              startTime: new Date(nowMs - 4500).toISOString(),
+              durationMs: 4420,
+              baselineP95Ms: 180,
+              status: 'ERROR',
+              httpStatusCode: 504
+            },
+            {
+              traceId,
+              spanId: 'a1b2c3d4e5f60001',
+              parentSpanId: '00f067aa0ba902b7',
+              process: 'checkout-service',
+              operation: 'createOrderTransaction',
+              domainCluster: 'Application',
+              startTime: new Date(nowMs - 4450).toISOString(),
+              durationMs: 4310,
+              baselineP95Ms: 140,
+              status: 'ERROR',
+              httpStatusCode: 500
+            },
+            {
+              traceId,
+              spanId: 'a1b2c3d4e5f60002',
+              parentSpanId: 'a1b2c3d4e5f60001',
+              process: 'postgres-primary',
+              operation: 'SELECT * FROM pg_locks FOR UPDATE',
+              domainCluster: 'Database',
+              startTime: new Date(nowMs - 4380).toISOString(),
+              durationMs: 4190,
+              baselineP95Ms: 22,
+              status: 'ERROR',
+              attributes: { 'db.system': 'postgresql' }
+            },
+            {
+              traceId,
+              spanId: 'a1b2c3d4e5f60003',
+              parentSpanId: 'a1b2c3d4e5f60001',
+              process: 'redis-session-cache',
+              operation: 'GET session:user_9281',
+              domainCluster: 'Application',
+              startTime: new Date(nowMs - 4430).toISOString(),
+              durationMs: 3,
+              baselineP95Ms: 5,
+              status: 'OK'
+            }
+          ],
+          logs: [
+            {
+              timestamp: new Date(nowMs - 4200).toISOString(),
+              level: 'ERROR',
+              traceparent: `00-${traceId}-a1b2c3d4e5f60002-01`,
+              message: 'ERROR [postgres] remaining connection slots are reserved for non-replication superuser connections'
+            },
+            {
+              timestamp: new Date(nowMs - 100).toISOString(),
+              level: 'ERROR',
+              trace_id: traceId,
+              span_id: '00f067aa0ba902b7',
+              message: 'HTTP 504 Gateway Timeout waiting on checkout-service'
+            }
+          ],
+          deployments: [
+            {
+              service: 'checkout-service',
+              version: 'v4.3.0',
+              deployedAt: new Date(nowMs - 12 * 60000).toISOString(),
+              status: 'degraded',
+              commit: 'f81a2c9'
+            }
+          ]
+        };
+      }
     }
   ];
 };
@@ -173,7 +268,7 @@ export const WebhookSimulator = () => {
     try {
       const activePayload = integration.getPayload();
       await axios.post(`${API_URL}${integration.endpoint}`, activePayload);
-      setStatus({ type: 'success', message: `${integration.name} alert sent successfully!` });
+      setStatus({ type: 'success', message: `${integration.name} alert sent.` });
     } catch (err) {
       console.error(err);
       setStatus({ type: 'error', message: `Failed to send ${integration.name} alert. Is the backend running?` });
@@ -187,12 +282,12 @@ export const WebhookSimulator = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-100 flex items-center gap-2">
-          Webhook Simulator
+        <h1 className="text-2xl font-medium tracking-tight text-slate-100 flex items-center gap-2">
+          Webhook simulator
           <Send className="w-5 h-5 text-indigo-400" />
         </h1>
         <p className="text-sm text-slate-400 mt-1">
-          Trigger realistic raw monitoring payloads enriched with temporal telemetry, baselines, and supporting signals for SentinelAI ingestion.
+          Trigger raw monitoring payloads with temporal telemetry, baselines, and supporting signals for SentinelAI ingestion.
         </p>
       </div>
 
@@ -216,37 +311,33 @@ export const WebhookSimulator = () => {
           const Icon = integration.icon;
           const previewPayload = integration.getPayload();
           return (
-            <motion.div
+            <div
               key={integration.id}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
               className="glass-panel rounded-xl p-6 space-y-4"
             >
               <div className="flex items-center gap-3">
-                <div className={`p-3 rounded-xl ${integration.color}`}>
-                  <Icon className="w-6 h-6 text-white" />
-                </div>
+                <Icon className="w-5 h-5 text-indigo-400 shrink-0" />
                 <div>
-                  <h3 className="font-semibold text-slate-100">{integration.name}</h3>
-                  <p className="text-xs text-slate-400">Endpoint: {integration.endpoint}</p>
+                  <h3 className="font-medium text-slate-100">{integration.name}</h3>
+                  <p className="text-xs text-slate-400 font-mono">{integration.endpoint}</p>
                 </div>
               </div>
 
-              <div className="bg-slate-950 rounded-lg p-3 overflow-x-auto border border-slate-800 max-h-56">
+              <div className="bg-slate-950 rounded-lg p-3 overflow-x-auto border border-white/[0.06] max-h-56">
                 <pre className="text-xs text-slate-300 font-mono">
                   {JSON.stringify(previewPayload, null, 2)}
                 </pre>
               </div>
 
               <Button
-                variant="primary"
+                variant="secondary"
                 className="w-full justify-center"
                 onClick={() => triggerWebhook(integration)}
                 disabled={sending !== null}
               >
-                {sending === integration.id ? 'Sending Alert...' : `Trigger ${integration.name} Alert`}
+                {sending === integration.id ? 'Sending alert...' : `Trigger ${integration.name} alert`}
               </Button>
-            </motion.div>
+            </div>
           );
         })}
       </div>

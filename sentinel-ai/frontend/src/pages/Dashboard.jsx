@@ -71,7 +71,7 @@ export const Dashboard = () => {
       <div className="flex items-center justify-center h-full min-h-[60vh]">
         <div className="flex flex-col items-center gap-4 text-slate-400">
           <div className="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
-          <p className="text-sm animate-pulse">Loading live telemetry and AI correlations...</p>
+          <p className="text-sm">Loading live telemetry and AI correlations...</p>
         </div>
       </div>
     );
@@ -83,10 +83,10 @@ export const Dashboard = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-100">Live Incident Overview</h1>
-            <span className="text-emerald-400 text-xs font-mono flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Live Stream
+            <h1 className="text-2xl font-medium tracking-tight text-slate-100">Live incident overview</h1>
+            <span className="text-emerald-400 text-xs font-mono flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              Live stream
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-1">Real-time telemetry, AI correlations, and incident priorities.</p>
@@ -94,52 +94,48 @@ export const Dashboard = () => {
 
         <div className="flex items-center gap-3">
           <Button
-            variant="secondary"
+            variant="ghost"
             size="md"
             onClick={() => navigate('/analytics')}
           >
-            Analytics Details
+            Analytics details
           </Button>
           <Button
-            variant="gradient"
+            variant="primary"
             size="md"
             icon={Plus}
             onClick={() => navigate('/report')}
           >
-            Report Incident
+            Report incident
           </Button>
         </div>
       </div>
 
       {/* Top Statistics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
-          title="Active Incidents"
+          title="Active incidents"
           value={stats.activeIncidents}
-          change={stats.activeChange}
           icon={Activity}
           color="indigo"
         />
         <StatCard
-          title="Critical Incidents"
+          title="Critical incidents"
           value={stats.criticalIncidents}
-          change={stats.criticalChange}
           icon={ShieldAlert}
           color="red"
         />
         <StatCard
-          title="Resolved Today"
+          title="Resolved"
           value={stats.resolvedToday}
-          change={stats.resolvedChange}
           icon={CheckCircle2}
           color="emerald"
         />
         <StatCard
-          title="AI Root Cause Accuracy"
-          value={`${stats.aiAccuracy}%`}
-          change={stats.accuracyChange}
+          title="AI correlated"
+          value={stats.aiCorrelatedCount ?? incidents.filter(i => i.aiSummary).length}
           icon={Sparkles}
-          color="indigo"
+          color="sky"
         />
       </div>
 
@@ -205,8 +201,8 @@ export const Dashboard = () => {
                 </PieChart>
               </ResponsiveContainer>
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-2xl font-bold text-slate-100">{incidents.length}</span>
-                <span className="text-[10px] uppercase font-mono text-slate-400">Total Active</span>
+                <span className="text-2xl font-medium text-slate-100">{incidents.length}</span>
+                <span className="text-xs font-mono text-slate-400">Total active</span>
               </div>
             </div>
           </ChartCard>
@@ -215,24 +211,24 @@ export const Dashboard = () => {
 
       {/* Main Content Split: Recent Table vs AI Insights Side Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Table of Active Incidents (2 cols) */}
-        <div className="lg:col-span-2 glass-panel rounded-xl p-5 space-y-4">
+        {/* Table of Active Incidents (2 cols - primary product surface) */}
+        <div className="lg:col-span-2 glass-panel rounded-xl p-6 space-y-4 border-t-2 border-t-indigo-500">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-semibold text-slate-100">Recent Incident Stream</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Real-time correlated incidents requiring attention</p>
+              <h3 className="text-base font-medium text-slate-100">Recent incident stream</h3>
+              <p className="text-xs text-slate-400 mt-1">Real-time correlated incidents requiring attention</p>
             </div>
-            <Link to="/incidents" className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
-              View All ({incidents.length})
-              <ArrowUpRight className="w-3.5 h-3.5" />
+            <Link to="/incidents" className="text-xs font-medium text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
+              View all ({incidents.length})
+              <ArrowUpRight className="w-3 h-3" />
             </Link>
           </div>
 
           {incidents.length === 0 ? (
             <EmptyState
-              title="No Production Outages Detected"
-              description="Your infrastructure is currently operating smoothly. Inbound webhook alerts from Datadog, Prometheus, or AWS will automatically appear here."
-              actionLabel="Launch Webhook Simulator"
+              title="No production outages detected"
+              description="Inbound webhook alerts from Datadog, Prometheus, CloudWatch, and Kubernetes will appear here."
+              actionLabel="Launch webhook simulator"
               onAction={() => navigate('/simulator')}
             />
           ) : (
@@ -243,47 +239,47 @@ export const Dashboard = () => {
         {/* AI Copilot Intelligence Side Panel (1 col) */}
         <div className="space-y-6">
           {/* Recent AI Analyses Panel */}
-          <div className="glass-panel rounded-xl p-5 space-y-4">
+          <div className="glass-panel rounded-xl p-6 space-y-4">
             <div className="flex items-center gap-2 text-indigo-400">
-              <BrainCircuit className="w-5 h-5 animate-pulse" />
-              <h3 className="text-base font-semibold text-slate-100">AI Correlation Log</h3>
+              <BrainCircuit className="w-5 h-5" />
+              <h3 className="text-base font-medium text-slate-100">AI correlation log</h3>
             </div>
 
             <div className="space-y-3">
               {recentAiAnalyses.length === 0 ? (
                 <p className="text-xs text-slate-500 italic p-3">No AI correlations recorded yet.</p>
               ) : recentAiAnalyses.map((ai) => (
-                <div key={ai.id} className="p-3 rounded-lg bg-slate-900/80 text-xs space-y-1 hover:bg-slate-800/70 transition-colors">
+                <div key={ai.id} className="p-3 rounded-lg bg-slate-900/80 text-xs space-y-1 hover:bg-slate-800/70 transition-colors duration-200 ease-out">
                   <div className="flex items-center justify-between text-slate-300">
-                    <span className="font-semibold text-indigo-300">INC-{ai.incidentId}</span>
-                    <span className="text-[10px] text-slate-500 font-mono">{ai.timestamp}</span>
+                    <span className="font-medium text-indigo-300">INC-{ai.incidentId}</span>
+                    <span className="text-xs text-slate-500 font-mono">{ai.timestamp}</span>
                   </div>
                   <p className="font-medium text-slate-200">{ai.title}</p>
-                  <p className="text-slate-400 text-[11px] leading-relaxed line-clamp-2">{ai.summary}</p>
+                  <p className="text-slate-400 text-xs leading-relaxed line-clamp-2">{ai.summary}</p>
                 </div>
               ))}
             </div>
           </div>
 
           {/* Upcoming Recommendations Panel */}
-          <div className="glass-panel rounded-xl p-5 space-y-4">
+          <div className="glass-panel rounded-xl p-6 space-y-4">
             <div className="flex items-center gap-2 text-amber-400">
               <Zap className="w-5 h-5" />
-              <h3 className="text-base font-semibold text-slate-100">Suggested Action Plan</h3>
+              <h3 className="text-base font-medium text-slate-100">Suggested action plan</h3>
             </div>
 
             <div className="space-y-3">
               {upcomingRecommendations.length === 0 ? (
                 <p className="text-xs text-slate-500 italic p-3">No pending recommendations.</p>
               ) : upcomingRecommendations.map((rec, idx) => (
-                <div key={rec.id || idx} className="p-3 rounded-lg bg-slate-900/80 text-xs space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-200">{rec.title}</span>
-                    <span className="text-[11px] font-mono font-semibold text-emerald-400">
-                      {rec.confidence}% Match
+                <div key={rec.id || idx} className="p-3 rounded-lg bg-slate-900/80 text-xs space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-slate-200">{rec.title}</span>
+                    <span className="text-xs font-mono font-medium text-emerald-400 shrink-0">
+                      {rec.confidence}%
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 line-clamp-2">{rec.impact}</p>
+                  <p className="text-xs text-slate-400 line-clamp-2">{rec.impact}</p>
                 </div>
               ))}
             </div>

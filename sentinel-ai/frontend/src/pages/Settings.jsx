@@ -17,7 +17,7 @@ export const Settings = () => {
     <div className="max-w-4xl space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-100">Platform Settings</h1>
+        <h1 className="text-2xl font-medium tracking-tight text-slate-100">Platform settings</h1>
         <p className="text-xs text-slate-400 mt-1">Configure SentinelAI engine parameters, integrations, and notification thresholds.</p>
       </div>
 
@@ -26,7 +26,7 @@ export const Settings = () => {
         <div className="glass-panel rounded-xl p-6 space-y-4">
           <div className="flex items-center gap-2 text-indigo-400">
             <Cpu className="w-5 h-5" />
-            <h2 className="text-base font-bold text-slate-100">AI Model & Vector Search Configuration</h2>
+            <h2 className="text-base font-medium text-slate-100">AI model and vector search configuration</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -62,7 +62,7 @@ export const Settings = () => {
         <div className="glass-panel rounded-xl p-6 space-y-4">
           <div className="flex items-center gap-2 text-indigo-400">
             <Database className="w-5 h-5" />
-            <h2 className="text-base font-bold text-slate-100">Ingestion Webhooks & Telemetry</h2>
+            <h2 className="text-base font-medium text-slate-100">Ingestion webhooks and telemetry</h2>
           </div>
 
           <div className="space-y-4">
@@ -81,8 +81,8 @@ export const Settings = () => {
 
         {/* Save Button */}
         <div className="flex items-center justify-end">
-          <Button variant="gradient" size="md" icon={saved ? Check : Save} type="submit">
-            {saved ? 'Settings Saved!' : 'Save Configuration'}
+          <Button variant="primary" size="md" icon={saved ? Check : Save} type="submit">
+            {saved ? 'Settings saved' : 'Save configuration'}
           </Button>
         </div>
       </form>

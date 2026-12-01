@@ -15,11 +15,7 @@ export const IncidentProvider = ({ children }) => {
     activeIncidents: 0,
     criticalIncidents: 0,
     resolvedToday: 0,
-    aiAccuracy: 94, // Hardcoded for now until AI feedback is implemented
-    activeChange: '+0%',
-    criticalChange: '+0%',
-    resolvedChange: '+0%',
-    accuracyChange: '+1.2%'
+    aiCorrelatedCount: 0
   });
   const [loading, setLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
@@ -59,13 +55,14 @@ export const IncidentProvider = ({ children }) => {
         const active = formatted.filter(i => i.status !== 'Resolved').length;
         const critical = formatted.filter(i => i.severity === 'Critical' && i.status !== 'Resolved').length;
         const resolved = formatted.filter(i => i.status === 'Resolved').length;
+        const correlated = formatted.filter(i => i.aiAnalysisStatus === 'COMPLETED' || Boolean(i.aiSummary)).length;
         
-        setStats(prev => ({
-          ...prev,
+        setStats({
           activeIncidents: active,
           criticalIncidents: critical,
-          resolvedToday: resolved
-        }));
+          resolvedToday: resolved,
+          aiCorrelatedCount: correlated
+        });
       } catch (error) {
         console.error("Failed to fetch initial incidents:", error);
       } finally {
@@ -171,24 +168,23 @@ export const IncidentProvider = ({ children }) => {
       status: "Investigating",
       affectedService: newIncidentData.affectedService || "Core Platform",
       region: newIncidentData.region || "Global",
-      impactedUsers: Math.floor(Math.random() * 50000) + 1000,
-      confidenceScore: Math.floor(Math.random() * 15) + 85,
+      impactedUsers: 0,
+      confidenceScore: 0,
       createdAt: new Date().toISOString(),
-      aiSummary: `AI analysis of ${newIncidentData.title}: Initial correlation indicates potential localized microservice anomaly in ${newIncidentData.affectedService || 'Core Platform'}.`,
+      aiSummary: `Initial correlation indicates potential anomaly in ${newIncidentData.affectedService || 'Core Platform'}.`,
       rootCause: {
-        summary: `Possible configuration drift or dependency timeout in ${newIncidentData.affectedService || 'Core System'}`,
-        confidence: 88,
+        summary: `Pending automated root cause verification for ${newIncidentData.affectedService || 'Core System'}`,
+        confidence: 0,
         details: newIncidentData.description,
         evidence: [
-          "Auto-detected latency shift across downstream endpoints",
           `User reported: "${newIncidentData.title}"`
         ]
       },
       businessImpact: {
-        affectedUsers: "~15,000 estimated",
+        affectedUsers: "Quantitative impact cannot be determined from available telemetry.",
         regions: [newIncidentData.region || "Global"],
-        estimatedRevenueLoss: "$1,200 / hr",
-        serviceDegradation: "Elevated error rates on affected endpoints."
+        estimatedRevenueLoss: "Quantitative impact cannot be determined from available telemetry.",
+        serviceDegradation: "Reported by user; awaiting telemetry correlation."
       },
       recommendations: [
         {

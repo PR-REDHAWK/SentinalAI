@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import ChartCard from '../components/ChartCard';
 import StatCard from '../components/StatCard';
-import { Clock, CheckCircle2, AlertTriangle, ShieldCheck, Sparkles } from 'lucide-react';
+import { Clock, CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react';
+import { useIncidents } from '../context/IncidentContext';
 import { 
   ResponsiveContainer, 
   BarChart, 
@@ -21,11 +22,18 @@ const API_URL = import.meta.env.VITE_API_URL ||
     : '');
 
 export const Analytics = () => {
+  const { incidents } = useIncidents();
   const [data, setData] = useState({
     categoryBreakdown: [],
     trendData: []
   });
   const [loading, setLoading] = useState(true);
+
+  const totalCount = incidents.length;
+  const resolvedCount = incidents.filter(i => i.status === 'Resolved').length;
+  const criticalCount = incidents.filter(i => i.severity === 'Critical').length;
+  const aiCompletedCount = incidents.filter(i => i.aiAnalysisStatus === 'COMPLETED' || Boolean(i.aiSummary)).length;
+  const resolutionRate = totalCount > 0 ? `${Math.round((resolvedCount / totalCount) * 100)}%` : '0%';
 
   useEffect(() => {
     const fetchAnalytics = async () => {
@@ -46,7 +54,7 @@ export const Analytics = () => {
       <div className="flex items-center justify-center h-full min-h-[60vh]">
         <div className="flex flex-col items-center gap-4 text-slate-400">
           <div className="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
-          <p className="text-sm animate-pulse">Aggregating historical intelligence...</p>
+          <p className="text-sm">Aggregating historical intelligence...</p>
         </div>
       </div>
     );
@@ -56,39 +64,36 @@ export const Analytics = () => {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-100">Incident Intelligence Analytics</h1>
-        <p className="text-xs text-slate-400 mt-1">Incident trends, component reliability, and AI model performance.</p>
+        <h1 className="text-2xl font-medium tracking-tight text-slate-100">Incident intelligence analytics</h1>
+        <p className="text-xs text-slate-400 mt-1">Measured incident volume, resolution progress, and AI synthesis coverage.</p>
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
-          title="Average MTTR"
-          value="18.4 mins"
-          change="-32% since AI rollout"
+          title="Total recorded incidents"
+          value={totalCount}
           icon={Clock}
+          color="indigo"
+        />
+        <StatCard
+          title="Resolution rate"
+          value={resolutionRate}
+          change={`${resolvedCount} of ${totalCount} resolved`}
+          icon={CheckCircle2}
           color="emerald"
         />
         <StatCard
-          title="First Pass Resolution"
-          value="88.4%"
-          change="+14% this month"
-          icon={CheckCircle2}
-          color="indigo"
-        />
-        <StatCard
-          title="Prevented Duplicate Alerts"
-          value="1,420"
-          change="Alert fatigue reduced by 74%"
+          title="Critical severity"
+          value={criticalCount}
           icon={ShieldCheck}
-          color="indigo"
+          color="red"
         />
         <StatCard
-          title="AI Vector Match Rate"
-          value="94.2%"
-          change="Similar Incident DB"
+          title="AI RCA synthesized"
+          value={aiCompletedCount}
           icon={Sparkles}
-          color="indigo"
+          color="sky"
         />
       </div>
 

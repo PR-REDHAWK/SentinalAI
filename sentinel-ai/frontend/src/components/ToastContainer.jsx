@@ -6,30 +6,30 @@ import { AlertTriangle, Sparkles, CheckCircle2, Info, X } from 'lucide-react';
 const toastConfig = {
   alert: {
     icon: AlertTriangle,
-    border: 'border-red-500/40',
-    bg: 'bg-slate-900/95 shadow-red-950/30',
-    badge: 'bg-red-500/20 text-red-400 border-red-500/30',
+    border: 'border-red-500/30',
+    bg: 'bg-slate-900/95',
+    badge: 'bg-red-500/10 text-red-400',
     iconColor: 'text-red-400'
   },
   ai: {
     icon: Sparkles,
     border: 'border-sky-500/30',
-    bg: 'bg-slate-900/95 shadow-slate-950/50',
-    badge: 'bg-sky-500/20 text-sky-400 border-sky-500/30',
+    bg: 'bg-slate-900/95',
+    badge: 'bg-sky-500/10 text-sky-400',
     iconColor: 'text-sky-400'
   },
   success: {
     icon: CheckCircle2,
-    border: 'border-emerald-500/40',
-    bg: 'bg-slate-900/95 shadow-emerald-950/30',
-    badge: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+    border: 'border-emerald-500/30',
+    bg: 'bg-slate-900/95',
+    badge: 'bg-emerald-500/10 text-emerald-400',
     iconColor: 'text-emerald-400'
   },
   info: {
     icon: Info,
-    border: 'border-indigo-500/40',
-    bg: 'bg-slate-900/95 shadow-indigo-950/30',
-    badge: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30',
+    border: 'border-indigo-500/30',
+    bg: 'bg-slate-900/95',
+    badge: 'bg-indigo-500/10 text-indigo-400',
     iconColor: 'text-indigo-400'
   }
 };
